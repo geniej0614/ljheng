@@ -1,0 +1,2275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>이진희영어학원 | 원장·조교 통합 학원 관리 시스템</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              deep: '#033B2B',
+              hover: '#022A1E',
+              tint: '#EBF3F0',
+              border: '#C2D8D0'
+            }
+          },
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #F4F6F8;
+      color: #0F172A;
+    }
+    .ljh-card {
+      background: #FFFFFF;
+      border-radius: 14px;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .ljh-input {
+      border: 1px solid #CBD5E1;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.875rem;
+      background: #FFFFFF;
+      transition: all 0.15s ease;
+    }
+    .ljh-input:focus {
+      outline: none;
+      border-color: #033B2B;
+      box-shadow: 0 0 0 3px rgba(3, 59, 43, 0.12);
+    }
+    .nav-item-active {
+      background-color: #FFFFFF;
+      color: #033B2B;
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+    .nav-item-inactive {
+      color: #E2ECE7;
+    }
+    .nav-item-inactive:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row overflow-x-hidden">
+
+  <!-- 학원 전용 보안 잠금 화면 (비밀번호 인증 전 데이터 보호) -->
+  <div id="securityGateOverlay" class="fixed inset-0 z-[100] bg-brand-deep flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-6 sm:p-8 shadow-2xl border border-brand-border text-center">
+      <!-- 원장님 첨부 원본 로고 이미지 (이진희영어학원_세로형_진녹색로고.png) -->
+      <div class="mx-auto mb-4 flex flex-col items-center">
+        <img
+          id="gateLogoImg"
+          src="./이진희영어학원_세로형_진녹색로고.png"
+          alt="이진희영어학원"
+          class="w-48 h-auto object-contain mx-auto"
+          onerror="this.style.display='none'; document.getElementById('gateLogoFallback').classList.remove('hidden');"
+        />
+        <div id="gateLogoFallback" class="hidden py-3">
+          <div class="text-2xl font-extrabold text-brand-deep tracking-tight">이진희영어학원</div>
+          <div class="text-xs font-medium text-brand-deep/80 mt-1">중등 · 고등 입시영어 전문</div>
+        </div>
+      </div>
+      <p class="text-xs text-slate-500 mb-5">원생 개인정보 보호를 위해 학원 전용 비밀번호를 입력해 주세요.</p>
+      <form onsubmit="unlockAcademyGate(event)" class="space-y-3 text-left">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">학원 접속 비밀번호</label>
+          <input id="gatePasswordInput" type="password" placeholder="비밀번호 입력" autocomplete="current-password" required class="ljh-input w-full text-center font-bold tracking-widest" />
+        </div>
+        <div id="gateErrorMsg" class="hidden text-xs font-semibold text-rose-600 text-center">비밀번호가 일치하지 않습니다.</div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-deep hover:bg-brand-hover text-white text-sm font-extrabold transition shadow-sm">
+          잠금 해제 및 접속
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 노션 임베드 슬림 바 (?embed=true 접속 시 표시) -->
+  <div id="embedSlimBar" class="hidden fixed top-0 left-0 right-0 z-40 bg-brand-deep text-white px-4 py-2 flex items-center justify-between text-xs shadow">
+    <div class="flex items-center gap-2 font-bold">
+      <span>LJH 이진희영어학원 관리시스템</span>
+      <span id="embedSyncBadge" class="px-2 py-0.5 rounded-full bg-white/15 text-[11px]">로컬 저장</span>
+    </div>
+    <a id="embedFullOpenLink" href="?" target="_blank" class="px-2.5 py-1 rounded bg-white text-brand-deep font-bold hover:bg-brand-tint transition">
+      전체화면 열기
+    </a>
+  </div>
+
+  <!-- 좌측 브랜드 사이드바 -->
+  <aside id="sidebar" class="fixed md:sticky top-0 left-0 z-30 w-64 h-screen bg-brand-deep text-white flex flex-col justify-between shrink-0 transition-transform duration-200 -translate-x-full md:translate-x-0 shadow-xl md:shadow-none">
+    <div>
+      <!-- 원장님 첨부 원본 로고 이미지 (이진희영어학원_세로형_백색로고.png) -->
+      <div class="px-5 pt-6 pb-5 border-b border-white/10 flex flex-col items-center text-center">
+        <img
+          id="sidebarLogoImg"
+          src="./이진희영어학원_세로형_백색로고.png"
+          alt="이진희영어학원"
+          class="w-44 h-auto object-contain mx-auto rounded-lg"
+          style="mix-blend-mode: lighten;"
+          onerror="this.style.display='none'; document.getElementById('sidebarLogoFallback').classList.remove('hidden');"
+        />
+        <div id="sidebarLogoFallback" class="hidden py-2">
+          <div class="text-xl font-extrabold text-white tracking-tight">이진희영어학원</div>
+          <div class="text-[11px] text-emerald-100/80 mt-1">중등 · 고등 입시영어 전문</div>
+        </div>
+      </div>
+
+      <!-- 9개 핵심 메뉴 -->
+      <nav class="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-250px)]" id="sidebarNav">
+        <button type="button" onclick="switchTab('briefing')" data-tab="briefing" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition nav-item-active">
+          <span>오늘의 브리핑</span>
+          <span id="badgeBriefing" class="hidden px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-500 text-white">0</span>
+        </button>
+        <button type="button" onclick="switchTab('vocab')" data-tab="vocab" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition nav-item-inactive">
+          <span>어휘 테스트</span>
+          <span id="badgeRetest" class="hidden px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-500 text-white">0</span>
+        </button>
+        <button type="button" onclick="switchTab('homework')" data-tab="homework" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition nav-item-inactive">
+          <span>과제 검사</span>
+        </button>
+        <button type="button" onclick="switchTab('attendance')" data-tab="attendance" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition nav-item-inactive">
+          <span>출결 · 신규생</span>
+        </button>
+        <button type="button" onclick="switchTab('students')" data-tab="students" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition nav-item-inactive">
+          <span>학생 관리 · 상담</span>
+        </button>
+        <button type="button" onclick="switchTab('classes')" data-tab="classes" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition nav-item-inactive">
+          <span>반별 관리</span>
+        </button>
+        <button type="button" onclick="switchTab('assistantLogs')" data-tab="assistantLogs" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition nav-item-inactive">
+          <span>조교 업무 일지</span>
+        </button>
+        <button type="button" onclick="switchTab('studentExams')" data-tab="studentExams" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition nav-item-inactive">
+          <span>내신 모의고사 성적</span>
+        </button>
+        <button type="button" onclick="switchTab('report')" data-tab="report" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition nav-item-inactive">
+          <span>학습리포트</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- 하단 실시간 연동 및 데이터 관리 -->
+    <div class="p-3 border-t border-white/10 space-y-1.5">
+      <button type="button" onclick="openCloudSyncModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white transition">
+        <span>실시간 다중기기 연동</span>
+        <span id="sidebarSyncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+      </button>
+      <button type="button" onclick="openBulkImportModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 hover:bg-white/15 text-xs font-medium text-emerald-100 transition">
+        <span>기존 데이터 일괄 가져오기</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- 모바일 사이드바 배경 오버레이 -->
+  <div id="sidebarBackdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-slate-900/40 z-20 md:hidden"></div>
+
+  <!-- 메인 워크스페이스 -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- 상단 헤더 -->
+    <header id="mainHeader" class="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <button type="button" onclick="toggleMobileSidebar(true)" class="md:hidden px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700">
+          메뉴
+        </button>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="headerTodayText" class="text-sm font-extrabold text-slate-800"></span>
+          <span id="cloudStatusBadge" onclick="openCloudSyncModal()" class="cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            로컬 저장 중
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="openSecuritySettingsModal()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 transition">
+          보안 잠금
+        </button>
+        <div class="inline-flex rounded-lg border border-brand-border overflow-hidden">
+          <a id="notionDirectLink" href="https://www.notion.so" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-brand-tint hover:bg-emerald-100 text-brand-deep text-xs font-bold transition">
+            우리 학원 노션
+          </a>
+          <button type="button" onclick="openNotionUrlModal()" class="px-2 py-1.5 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold border-l border-brand-border transition">
+            설정
+          </button>
+        </div>
+
+        <button type="button" onclick="openDirectorAlertsModal()" class="relative px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition flex items-center gap-1.5">
+          <span>원장님 알림</span>
+          <span id="headerAlertCount" class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[11px] font-extrabold">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 탭 본문 컨테이너 -->
+    <main id="mainContent" class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto"></main>
+  </div>
+
+  <!-- 공통 모달 컨테이너 -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="modalBox" class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto"></div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg transition"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 초기 상태 및 깨끗한 데이터 스키마 (가상 샘플 데이터 0건)
+    // =========================================================================
+    const STORAGE_KEY = 'ljh_academy_state_v7_empty_clean';
+    const CLOUD_CONFIG_KEY = 'ljh_supabase_config_v1';
+    const AUTH_SESSION_KEY = 'ljh_gate_unlocked_v1';
+    const DEFAULT_CLOUD_CONFIG = {
+      url: 'https://ejmaqxkdoidjpfnfcoso.supabase.co',
+      anonKey: '',
+      roomId: 'ljh_main'
+    };
+
+    const INITIAL_DATA = {
+      notionUrl: 'https://www.notion.so',
+      gatePassword: 'ljh506',
+      classes: [],
+      students: [],
+      vocabRecords: [],
+      homeworkRecords: [],
+      attendanceRecords: [],
+      briefingMemos: [],
+      consultations: [],
+      warnings: [],
+      assistantLogs: [],
+      studentExams: [],
+      directorAlerts: []
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(INITIAL_DATA));
+        const parsed = JSON.parse(raw);
+        return {
+          ...JSON.parse(JSON.stringify(INITIAL_DATA)),
+          ...parsed,
+          gatePassword: parsed.gatePassword || 'ljh506'
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(INITIAL_DATA));
+      }
+    }
+
+    function loadCloudConfig() {
+      try {
+        const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
+        if (!raw) return { ...DEFAULT_CLOUD_CONFIG };
+        const parsed = JSON.parse(raw);
+        return {
+          url: parsed.url || DEFAULT_CLOUD_CONFIG.url,
+          anonKey: parsed.anonKey || '',
+          roomId: parsed.roomId || 'ljh_main'
+        };
+      } catch (e) {
+        return { ...DEFAULT_CLOUD_CONFIG };
+      }
+    }
+
+    let state = loadState();
+    let cloudConfig = loadCloudConfig();
+    let isGateUnlocked = sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
+    let supabaseClient = null;
+    let supabaseChannel = null;
+    let cloudStatus = 'local'; // 'local' | 'connected' | 'error'
+    let cloudErrorDetail = '';
+    let isApplyingRemote = false;
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    let currentTab = 'briefing';
+    let selectedDate = getTodayISO();
+    let selectedClassId = state.classes[0]?.id || '';
+    let selectedStudentIdForModal = null;
+    let assistantFilterStart = getTodayISO().slice(0, 8) + '01';
+    let assistantFilterEnd = getTodayISO();
+    let examFilterStudentId = 'all';
+
+    // =========================================================================
+    // 2. 저장 및 Supabase 실시간 다중 기기 동기화 엔진
+    // =========================================================================
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('로컬 저장 오류:', e);
+      }
+      updateHeaderAndBadges();
+      if (!isApplyingRemote && supabaseClient && cloudStatus === 'connected') {
+        pushStateToCloud();
+      }
+    }
+
+    async function pushStateToCloud() {
+      if (!supabaseClient || !cloudConfig.roomId) return;
+      try {
+        await supabaseClient
+          .from('academy_state')
+          .upsert({
+            id: cloudConfig.roomId,
+            payload: state,
+            updated_at: new Date().toISOString()
+          });
+      } catch (e) {
+        console.error('클라우드 업로드 오류:', e);
+      }
+    }
+
+    async function initCloudSync(silent = false) {
+      cloudErrorDetail = '';
+      if (!cloudConfig.url || !cloudConfig.anonKey || !window.supabase) {
+        cloudStatus = 'local';
+        updateCloudBadgeUI();
+        return false;
+      }
+
+      if (cloudConfig.anonKey.includes('sb_secret_') || cloudConfig.anonKey.includes('service_role')) {
+        cloudStatus = 'error';
+        cloudErrorDetail = '비밀키(Secret / service_role)는 브라우저에서 차단됩니다. Supabase API Keys의 anon public (eyJhbGci...) 또는 Publishable key를 입력해 주세요.';
+        updateCloudBadgeUI();
+        if (!silent) showToast('키 종류 오류: 공개키(anon public)를 입력해 주세요.', 'error');
+        return false;
+      }
+
+      try {
+        if (supabaseChannel && supabaseClient) {
+          supabaseClient.removeChannel(supabaseChannel);
+          supabaseChannel = null;
+        }
+        supabaseClient = window.supabase.createClient(cloudConfig.url.trim(), cloudConfig.anonKey.trim());
+        const roomId = (cloudConfig.roomId || 'ljh_main').trim();
+
+        const { data, error } = await supabaseClient
+          .from('academy_state')
+          .select('payload')
+          .eq('id', roomId)
+          .maybeSingle();
+
+        if (error) {
+          throw error;
+        }
+
+        if (data && data.payload && Object.keys(data.payload).length > 0) {
+          isApplyingRemote = true;
+          state = {
+            ...JSON.parse(JSON.stringify(INITIAL_DATA)),
+            ...data.payload,
+            gatePassword: data.payload.gatePassword || state.gatePassword || 'ljh506'
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          isApplyingRemote = false;
+          if (!selectedClassId && state.classes.length > 0) {
+            selectedClassId = state.classes[0].id;
+          }
+          renderCurrentTab();
+          updateHeaderAndBadges();
+        } else {
+          await pushStateToCloud();
+        }
+
+        supabaseChannel = supabaseClient
+          .channel('ljh_room_' + roomId)
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'academy_state', filter: `id=eq.${roomId}` },
+            (payload) => {
+              if (payload.new && payload.new.payload) {
+                isApplyingRemote = true;
+                state = {
+                  ...JSON.parse(JSON.stringify(INITIAL_DATA)),
+                  ...payload.new.payload,
+                  gatePassword: payload.new.payload.gatePassword || state.gatePassword || 'ljh506'
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                isApplyingRemote = false;
+                renderCurrentTab();
+                updateHeaderAndBadges();
+                showToast('다른 기기에서 수정된 학원 데이터가 실시간 반영되었습니다.');
+              }
+            }
+          )
+          .subscribe();
+
+        cloudStatus = 'connected';
+        updateCloudBadgeUI();
+        if (!silent) showToast('실시간 다중 기기 동기화가 연결되었습니다!');
+        return true;
+      } catch (e) {
+        console.error('Supabase 연결 실패:', e);
+        cloudStatus = 'error';
+        const msg = (e && (e.message || e.error_description || JSON.stringify(e))) || '알 수 없는 오류';
+        if (msg.includes('Failed to fetch')) {
+          cloudErrorDetail = '브라우저 미리보기(샌드박스) 환경에서 외부 통신이 차단되었거나 Project URL이 정확하지 않습니다. 배포된 사이트에서 연결해 주세요.';
+        } else if (msg.includes('relation') && msg.includes('does not exist')) {
+          cloudErrorDetail = 'Supabase에 academy_state 테이블이 아직 생성되지 않았습니다. 아래 SQL 코드를 복사해 Supabase SQL Editor에서 Run 해주세요.';
+        } else if (msg.includes('Invalid API key') || msg.includes('JWT')) {
+          cloudErrorDetail = 'Anon Public Key가 올바르지 않습니다. Supabase API Keys에서 anon public (eyJhbGci...) 키 전체를 복사해 넣어주세요.';
+        } else {
+          cloudErrorDetail = msg;
+        }
+        updateCloudBadgeUI();
+        if (!silent) showToast('클라우드 연결 오류: 안내 문구를 확인해 주세요.', 'error');
+        return false;
+      }
+    }
+
+    function disconnectCloud() {
+      if (supabaseChannel && supabaseClient) {
+        supabaseClient.removeChannel(supabaseChannel);
+      }
+      supabaseClient = null;
+      supabaseChannel = null;
+      cloudConfig.anonKey = '';
+      localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cloudConfig));
+      cloudStatus = 'local';
+      cloudErrorDetail = '';
+      updateCloudBadgeUI();
+      closeModal();
+      showToast('클라우드 연동이 해제되었습니다.');
+    }
+
+    function updateCloudBadgeUI() {
+      const badge = document.getElementById('cloudStatusBadge');
+      const dot = document.getElementById('sidebarSyncDot');
+      const embedBadge = document.getElementById('embedSyncBadge');
+      if (!badge || !dot) return;
+
+      if (cloudStatus === 'connected') {
+        badge.textContent = '실시간 동기화 중';
+        badge.className = 'cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        if (embedBadge) embedBadge.textContent = '실시간 동기화';
+      } else if (cloudStatus === 'error') {
+        badge.textContent = '연결 오류 (로컬 저장)';
+        badge.className = 'cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 hover:bg-rose-200 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        if (embedBadge) embedBadge.textContent = '연결 오류';
+      } else {
+        badge.textContent = '로컬 저장 중';
+        badge.className = 'cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        if (embedBadge) embedBadge.textContent = '로컬 저장';
+      }
+    }
+
+    // =========================================================================
+    // 3. 공통 유틸리티 및 UI 헬퍼
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const box = document.getElementById('toastBox');
+      if (!box) return;
+      box.textContent = message;
+      box.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-xs font-bold shadow-lg transition ${
+        type === 'error' ? 'bg-rose-700 text-white' : 'bg-slate-900 text-white'
+      }`;
+      box.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3200);
+    }
+
+    function openModal(html) {
+      const backdrop = document.getElementById('modalBackdrop');
+      const box = document.getElementById('modalBox');
+      if (!backdrop || !box) return;
+      box.innerHTML = html;
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      if (backdrop) backdrop.classList.add('hidden');
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (!sidebar || !backdrop) return;
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function getStudentById(id) {
+      return state.students.find((s) => s.id === id) || { id, name: '미등록 학생', school: '', grade: '', classId: '' };
+    }
+
+    function getClassById(id) {
+      return state.classes.find((c) => c.id === id) || { id, name: '미배정 반', level: 'middle' };
+    }
+
+    function updateHeaderAndBadges() {
+      const todayEl = document.getElementById('headerTodayText');
+      if (todayEl) {
+        const d = new Date(selectedDate + 'T00:00:00');
+        const days = ['일', '월', '화', '수', '목', '금', '토'];
+        todayEl.textContent = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
+      }
+
+      const notionEl = document.getElementById('notionDirectLink');
+      if (notionEl) notionEl.href = state.notionUrl || 'https://www.notion.so';
+
+      const pendingRetests = (state.vocabRecords || []).filter((v) => v.status === 'retest_pending' && !v.retestDone).length;
+      const badgeRetest = document.getElementById('badgeRetest');
+      if (badgeRetest) {
+        badgeRetest.textContent = pendingRetests;
+        badgeRetest.classList.toggle('hidden', pendingRetests === 0);
+      }
+
+      const unreadAlerts = (state.directorAlerts || []).filter((a) => !a.read).length;
+      const headerAlertCount = document.getElementById('headerAlertCount');
+      if (headerAlertCount) headerAlertCount.textContent = unreadAlerts;
+    }
+
+    function switchTab(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isActive = btn.getAttribute('data-tab') === tabName;
+        btn.className = `nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition ${
+          isActive ? 'nav-item-active' : 'nav-item-inactive'
+        }`;
+      });
+      toggleMobileSidebar(false);
+      renderCurrentTab();
+    }
+
+    function renderCurrentTab() {
+      const container = document.getElementById('mainContent');
+      if (!container) return;
+      if (!selectedClassId && state.classes.length > 0) {
+        selectedClassId = state.classes[0].id;
+      }
+
+      switch (currentTab) {
+        case 'briefing':
+          renderBriefingView(container);
+          break;
+        case 'vocab':
+          renderVocabView(container);
+          break;
+        case 'homework':
+          renderHomeworkView(container);
+          break;
+        case 'attendance':
+          renderAttendanceView(container);
+          break;
+        case 'students':
+          renderStudentsView(container);
+          break;
+        case 'classes':
+          renderClassesView(container);
+          break;
+        case 'assistantLogs':
+          renderAssistantLogsView(container);
+          break;
+        case 'studentExams':
+          renderStudentExamsView(container);
+          break;
+        case 'report':
+          renderReportView(container);
+          break;
+        default:
+          renderBriefingView(container);
+      }
+    }
+
+    // =========================================================================
+    // 4. 탭 1: 오늘의 브리핑 · 조교 인수인계 보드
+    // =========================================================================
+    function renderBriefingView(container) {
+      const retestList = (state.vocabRecords || []).filter((v) => v.status === 'retest_pending' && !v.retestDone);
+      const hwIssues = (state.homeworkRecords || []).filter(
+        (h) => h.date === selectedDate && (h.status === 'incomplete' || h.status === 'missing')
+      );
+      const todayMemos = (state.briefingMemos || []).filter((m) => m.date === selectedDate);
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">오늘의 브리핑 · 조교 인수인계 보드</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">원장님과 조교샘이 오늘 꼭 확인해야 할 재시 · 과제 미흡 · 출결 · 신규생 변동 사항을 한눈에 봅니다.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="date" value="${selectedDate}" onchange="selectedDate=this.value; updateHeaderAndBadges(); renderCurrentTab();" class="ljh-input font-semibold text-slate-700" />
+            <button type="button" onclick="openNotionPasteModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition shadow-sm">
+              노션 전달사항 일괄 붙여넣기
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- 1. 어휘 재시 대기 명단 -->
+          <div class="ljh-card p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-extrabold text-slate-800">1. 어휘 재시 대기 명단</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700">${retestList.length}명</span>
+              </div>
+              <div class="space-y-2.5">
+                ${retestList.length === 0 ? `<div class="py-10 text-center text-xs text-slate-400">현재 재시 대기 중인 학생이 없습니다.</div>` : retestList.map((v) => {
+                  const st = getStudentById(v.studentId);
+                  const cls = getClassById(v.classId);
+                  return `
+                    <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200/80 flex items-center justify-between gap-2">
+                      <div>
+                        <div class="text-sm font-extrabold text-slate-900">${st.name} <span class="text-xs font-medium text-slate-500">(${cls.name})</span></div>
+                        <div class="text-xs text-rose-700 font-semibold mt-0.5">${v.book || '어휘 테스트'} · 오답 ${v.wrongCount}/${v.totalQuestions}개</div>
+                      </div>
+                      <button type="button" onclick="completeRetest('${v.id}')" class="px-3 py-1.5 rounded-lg bg-brand-deep hover:bg-brand-hover text-white text-xs font-bold shrink-0 transition">
+                        재시 통과
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 오늘 과제 미흡 · 미제출 -->
+          <div class="ljh-card p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-extrabold text-slate-800">2. 오늘 과제 미흡 · 미제출</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">${hwIssues.length}건</span>
+              </div>
+              <div class="space-y-2.5">
+                ${hwIssues.length === 0 ? `<div class="py-10 text-center text-xs text-slate-400">오늘 과제 미흡/미제출 내역이 없습니다.</div>` : hwIssues.map((h) => {
+                  const st = getStudentById(h.studentId);
+                  const cls = getClassById(h.classId);
+                  return `
+                    <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-2">
+                      <div>
+                        <div class="text-sm font-extrabold text-slate-900">${st.name} <span class="text-xs font-medium text-slate-500">(${cls.name})</span></div>
+                        <div class="text-xs text-amber-800 font-semibold mt-0.5">${h.status === 'missing' ? '미제출' : '과제 미흡'} · ${h.note || '확인 필요'}</div>
+                      </div>
+                      <button type="button" onclick="resolveHomeworkIssue('${h.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0 transition">
+                        보완 완료
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 출결 · 신규생 및 전달 메모 -->
+          <div class="ljh-card p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-extrabold text-slate-800">3. 출결 · 신규생 및 전달 메모</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-brand-tint text-brand-deep">${todayMemos.length}건</span>
+              </div>
+
+              <form onsubmit="addBriefingMemo(event)" class="flex gap-1.5 mb-3">
+                <select id="memoTagSelect" class="ljh-input text-xs font-bold px-2">
+                  <option value="신규생">신규생</option>
+                  <option value="출결">출결</option>
+                  <option value="재시">재시</option>
+                  <option value="전달">전달</option>
+                </select>
+                <input id="memoTextInput" type="text" placeholder="예: 박지민 신규 첫등원" class="ljh-input flex-1 text-xs min-w-0" required />
+                <button type="submit" class="px-3 py-2 rounded-xl bg-brand-deep hover:bg-brand-hover text-white text-xs font-bold shrink-0 transition">
+                  추가
+                </button>
+              </form>
+
+              <div class="space-y-2 max-h-80 overflow-y-auto">
+                ${todayMemos.length === 0 ? `<div class="py-8 text-center text-xs text-slate-400">오늘 등록된 전달 메모가 없습니다.</div>` : todayMemos.map((m) => `
+                  <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-brand-tint text-brand-deep shrink-0">${m.tag}</span>
+                      <span class="text-xs font-medium text-slate-800 truncate">${m.text}</span>
+                    </div>
+                    <button type="button" onclick="deleteBriefingMemo('${m.id}')" class="text-[11px] text-slate-400 hover:text-rose-600 shrink-0">삭제</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function completeRetest(vocabId) {
+      const item = state.vocabRecords.find((v) => v.id === vocabId);
+      if (item) {
+        item.retestDone = true;
+        item.status = 'pass';
+        saveState();
+        renderCurrentTab();
+        showToast('어휘 재시 통과 처리되었습니다.');
+      }
+    }
+
+    function resolveHomeworkIssue(hwId) {
+      const item = state.homeworkRecords.find((h) => h.id === hwId);
+      if (item) {
+        item.status = 'done';
+        saveState();
+        renderCurrentTab();
+        showToast('과제 보완 완료 처리되었습니다.');
+      }
+    }
+
+    function addBriefingMemo(e) {
+      e.preventDefault();
+      const tag = document.getElementById('memoTagSelect').value;
+      const input = document.getElementById('memoTextInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      state.briefingMemos.unshift({
+        id: 'bm_' + Date.now(),
+        date: selectedDate,
+        tag,
+        text
+      });
+      input.value = '';
+      saveState();
+      renderCurrentTab();
+    }
+
+    function deleteBriefingMemo(id) {
+      state.briefingMemos = state.briefingMemos.filter((m) => m.id !== id);
+      saveState();
+      renderCurrentTab();
+    }
+
+    function openNotionPasteModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-extrabold text-slate-900">노션 전달사항 일괄 붙여넣기</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">닫기</button>
+          </div>
+          <p class="text-xs text-slate-500 mb-3">노션 페이지에 적어둔 오늘 전달사항·신규생·출결 메모를 여러 줄로 복사해서 붙여넣으면 한 번에 등록됩니다.</p>
+          <textarea id="notionPasteArea" rows="6" placeholder="예:&#10;중2 정규반 김민준 오늘 결석 (보강 목요일)&#10;고1 심화반 이서연 신규 등원 교재 지급 완료" class="ljh-input w-full text-xs mb-4"></textarea>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">취소</button>
+            <button type="button" onclick="submitNotionPaste()" class="px-4 py-2 rounded-xl bg-brand-deep text-white text-xs font-bold">일괄 등록하기</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function submitNotionPaste() {
+      const raw = (document.getElementById('notionPasteArea')?.value || '').trim();
+      if (!raw) return;
+      const lines = raw.split(/\r?\n/).map((l) => l.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
+      lines.forEach((line, idx) => {
+        const tag = line.includes('신규') ? '신규생' : line.includes('결석') || line.includes('지각') ? '출결' : line.includes('재시') ? '재시' : '전달';
+        state.briefingMemos.unshift({
+          id: 'bm_' + Date.now() + '_' + idx,
+          date: selectedDate,
+          tag,
+          text: line
+        });
+      });
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast(`${lines.length}건의 전달사항이 등록되었습니다.`);
+    }
+
+    // =========================================================================
+    // 5. 탭 2: 어휘 테스트 · 월말평가
+    // =========================================================================
+    function getVocabCutRule(testType, classLevel) {
+      if (testType === 'daily') {
+        return classLevel === 'high' ? { total: 40, maxWrong: 6 } : { total: 30, maxWrong: 5 };
+      }
+      if (testType === 'weekly') return { total: 40, maxWrong: 6 };
+      if (testType === 'high_naesin') return { total: 50, maxWrong: 5 };
+      return { total: 100, minScore: 80 };
+    }
+
+    function renderVocabView(container) {
+      const todayRecords = (state.vocabRecords || []).filter((v) => v.date === selectedDate);
+      const activeClass = getClassById(selectedClassId);
+      const classStudents = (state.students || []).filter((s) => s.classId === selectedClassId);
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">어휘 테스트 · 월말평가</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">중등 데일리(-5/30), 고등 데일리(-6/40), 위클리(-6/40), 고등 내신(-5/50), 월말평가(80점 이상) 커트라인 자동 판정</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="date" value="${selectedDate}" onchange="selectedDate=this.value; renderCurrentTab();" class="ljh-input font-semibold text-slate-700" />
+            <button type="button" onclick="openOmrGradeModal()" class="px-4 py-2.5 rounded-xl bg-brand-deep hover:bg-brand-hover text-white text-xs font-extrabold transition shadow-sm">
+              + 월말평가 OMR 자동채점
+            </button>
+          </div>
+        </div>
+
+        <div class="ljh-card p-5 mb-6">
+          <h2 class="text-sm font-extrabold text-slate-800 mb-3">오늘 어휘 테스트 빠른 기록</h2>
+          ${state.students.length === 0 ? `
+            <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span>아직 등록된 학생이 없습니다. 좌측 하단 <b>[기존 데이터 일괄 가져오기]</b>에서 엑셀 명단을 먼저 붙여넣어 주세요.</span>
+              <button type="button" onclick="openBulkImportModal()" class="px-3 py-1.5 rounded-lg bg-brand-deep text-white font-bold shrink-0">명단 일괄 등록하기</button>
+            </div>
+          ` : `
+            <form onsubmit="submitVocabRecord(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+              <select id="vocabClassSelect" onchange="selectedClassId=this.value; renderCurrentTab();" class="ljh-input text-xs font-bold">
+                ${state.classes.map((c) => `<option value="${c.id}" ${c.id === selectedClassId ? 'selected' : ''}>${c.name}</option>`).join('')}
+              </select>
+              <select id="vocabStudentSelect" required class="ljh-input text-xs font-bold">
+                ${classStudents.length === 0 ? `<option value="">이 반에 학생 없음</option>` : classStudents.map((s) => `<option value="${s.id}">${s.name} (${s.school} ${s.grade})</option>`).join('')}
+              </select>
+              <select id="vocabTypeSelect" class="ljh-input text-xs font-bold">
+                <option value="daily">데일리 테스트 (${activeClass.level === 'high' ? '-6/40' : '-5/30'})</option>
+                <option value="weekly">위클리 테스트 (-6/40)</option>
+                <option value="high_naesin">고등 내신대비 (-5/50)</option>
+                <option value="monthly">월말평가 (80점 이상)</option>
+              </select>
+              <input id="vocabBookInput" type="text" placeholder="교재명 (예: 능률보카)" class="ljh-input text-xs" required />
+              <input id="vocabWrongInput" type="number" min="0" max="100" placeholder="오답 개수 (월말은 점수)" class="ljh-input text-xs" required />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-brand-deep hover:bg-brand-hover text-white text-xs font-extrabold transition">
+                채점 및 저장
+              </button>
+            </form>
+          `}
+        </div>
+
+        <div class="ljh-card p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-extrabold text-slate-800">${selectedDate} 테스트 응시 내역</h2>
+            <span class="text-xs font-bold text-slate-500">총 ${todayRecords.length}건</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500">
+                  <th class="py-2.5 px-3">학생</th>
+                  <th class="py-2.5 px-3">반</th>
+                  <th class="py-2.5 px-3">유형</th>
+                  <th class="py-2.5 px-3">교재/범위</th>
+                  <th class="py-2.5 px-3">결과</th>
+                  <th class="py-2.5 px-3">판정</th>
+                  <th class="py-2.5 px-3 text-right">관리</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${todayRecords.length === 0 ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">해당 날짜에 기록된 어휘 테스트 내역이 없습니다.</td></tr>` : todayRecords.map((v) => {
+                  const st = getStudentById(v.studentId);
+                  const cls = getClassById(v.classId);
+                  const typeLabel = { daily: '데일리', weekly: '위클리', high_naesin: '고등내신', monthly: '월말평가' }[v.testType] || v.testType;
+                  const isRetest = v.status === 'retest_pending' && !v.retestDone;
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="py-2.5 px-3 font-extrabold text-slate-900">${st.name}</td>
+                      <td class="py-2.5 px-3 text-slate-600">${cls.name}</td>
+                      <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[11px]">${typeLabel}</span></td>
+                      <td class="py-2.5 px-3 text-slate-700">${v.book || '-'}</td>
+                      <td class="py-2.5 px-3 font-bold">${v.testType === 'monthly' ? `${v.score ?? (100 - v.wrongCount)}점` : `오답 ${v.wrongCount}/${v.totalQuestions}개`}</td>
+                      <td class="py-2.5 px-3">
+                        ${isRetest
+                          ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-extrabold text-[11px]">재시 대상</span>`
+                          : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[11px]">통과</span>`}
+                      </td>
+                      <td class="py-2.5 px-3 text-right space-x-1">
+                        ${isRetest ? `<button type="button" onclick="completeRetest('${v.id}')" class="px-2.5 py-1 rounded-lg bg-brand-deep text-white text-[11px] font-bold">재시통과</button>` : ''}
+                        <button type="button" onclick="deleteVocabRecord('${v.id}')" class="px-2 py-1 rounded-lg text-slate-400 hover:text-rose-600 text-[11px]">삭제</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function submitVocabRecord(e) {
+      e.preventDefault();
+      const classId = document.getElementById('vocabClassSelect').value;
+      const studentId = document.getElementById('vocabStudentSelect').value;
+      const testType = document.getElementById('vocabTypeSelect').value;
+      const book = document.getElementById('vocabBookInput').value.trim();
+      const val = Number(document.getElementById('vocabWrongInput').value);
+      if (!studentId) return;
+
+      const cls = getClassById(classId);
+      const rule = getVocabCutRule(testType, cls.level);
+      let isPass = false;
+      let wrongCount = val;
+      let score = null;
+
+      if (testType === 'monthly') {
+        score = val;
+        wrongCount = Math.max(0, 100 - val);
+        isPass = score >= 80;
+      } else {
+        isPass = wrongCount <= rule.maxWrong;
+      }
+
+      state.vocabRecords.unshift({
+        id: 'v_' + Date.now(),
+        date: selectedDate,
+        studentId,
+        classId,
+        testType,
+        book,
+        totalQuestions: rule.total,
+        wrongCount,
+        score,
+        status: isPass ? 'pass' : 'retest_pending',
+        retestDone: isPass
+      });
+
+      if (!isPass) {
+        const st = getStudentById(studentId);
+        state.directorAlerts.unshift({
+          id: 'da_' + Date.now(),
+          date: selectedDate,
+          type: '재시알림',
+          message: `${cls.name} ${st.name} 어휘 재시 대상 등록 (${book})`,
+          read: false
+        });
+      }
+
+      saveState();
+      renderCurrentTab();
+      showToast(isPass ? '통과 처리되었습니다.' : '커트라인 초과로 재시 대상에 자동 등록되었습니다.');
+    }
+
+    function deleteVocabRecord(id) {
+      state.vocabRecords = state.vocabRecords.filter((v) => v.id !== id);
+      saveState();
+      renderCurrentTab();
+    }
+
+    function openOmrGradeModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-extrabold text-slate-900">월말평가 OMR 빠른 자동채점 (80점 컷)</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">닫기</button>
+          </div>
+          <div class="space-y-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">응시 학생 선택</label>
+              <select id="omrStudentId" class="ljh-input w-full font-bold">
+                ${state.students.map((s) => `<option value="${s.id}">${s.name} (${getClassById(s.classId).name})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">정답 번호 나열 (예: 1324512345...)</label>
+              <input id="omrAnswerKey" type="text" placeholder="정답 문자열 입력" class="ljh-input w-full font-mono" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">학생 제출 답안 나열</label>
+              <input id="omrStudentAns" type="text" placeholder="학생 답안 문자열 입력" class="ljh-input w-full font-mono" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 mt-5">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">취소</button>
+            <button type="button" onclick="gradeOmrSubmission()" class="px-4 py-2 rounded-xl bg-brand-deep text-white text-xs font-bold">자동 채점 및 저장</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function gradeOmrSubmission() {
+      const studentId = document.getElementById('omrStudentId')?.value;
+      const ansKey = (document.getElementById('omrAnswerKey')?.value || '').replace(/\s+/g, '');
+      const stuAns = (document.getElementById('omrStudentAns')?.value || '').replace(/\s+/g, '');
+      if (!studentId || !ansKey) {
+        showToast('학생과 정답을 입력해 주세요.', 'error');
+        return;
+      }
+      let correct = 0;
+      for (let i = 0; i < ansKey.length; i++) {
+        if (stuAns[i] === ansKey[i]) correct++;
+      }
+      const score = Math.round((correct / ansKey.length) * 100);
+      const st = getStudentById(studentId);
+      const isPass = score >= 80;
+
+      state.vocabRecords.unshift({
+        id: 'v_' + Date.now(),
+        date: selectedDate,
+        studentId,
+        classId: st.classId,
+        testType: 'monthly',
+        book: `월말평가 (${ansKey.length}문항)`,
+        totalQuestions: ansKey.length,
+        wrongCount: ansKey.length - correct,
+        score,
+        status: isPass ? 'pass' : 'retest_pending',
+        retestDone: isPass
+      });
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast(`채점 완료: ${score}점 (${isPass ? '통과' : '80점 미만 재시 대상'})`);
+    }
+
+    // =========================================================================
+    // 6. 탭 3: 과제 검사
+    // =========================================================================
+    function renderHomeworkView(container) {
+      const classStudents = (state.students || []).filter((s) => s.classId === selectedClassId);
+      const todayHw = (state.homeworkRecords || []).filter((h) => h.date === selectedDate && h.classId === selectedClassId);
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">과제 검사</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">반별 과제 이행도(완료 / 미흡 / 미제출)를 원클릭으로 체크합니다.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select onchange="selectedClassId=this.value; renderCurrentTab();" class="ljh-input font-bold text-xs">
+              ${state.classes.length === 0 ? `<option value="">반 없음</option>` : state.classes.map((c) => `<option value="${c.id}" ${c.id === selectedClassId ? 'selected' : ''}>${c.name}</option>`).join('')}
+            </select>
+            <input type="date" value="${selectedDate}" onchange="selectedDate=this.value; renderCurrentTab();" class="ljh-input font-semibold text-xs" />
+          </div>
+        </div>
+
+        <div class="ljh-card p-5">
+          ${classStudents.length === 0 ? `<div class="py-10 text-center text-xs text-slate-400">선택된 반에 등록된 학생이 없습니다.</div>` : `
+            <div class="space-y-2.5">
+              ${classStudents.map((st) => {
+                const rec = todayHw.find((h) => h.studentId === st.id);
+                const status = rec ? rec.status : 'none';
+                return `
+                  <div class="p-3.5 rounded-xl border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div class="text-sm font-extrabold text-slate-900">${st.name} <span class="text-xs font-normal text-slate-500">${st.school} ${st.grade}</span></div>
+                      <input type="text" value="${rec?.note || ''}" onchange="updateHomeworkNote('${st.id}', this.value)" placeholder="과제 특이사항 메모 (예: 워크북 2쪽 미완)" class="ljh-input text-xs mt-1.5 w-full sm:w-80" />
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="setHomeworkStatus('${st.id}', 'done')" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${status === 'done' ? 'bg-brand-deep text-white border-brand-deep' : 'bg-white text-slate-600 border-slate-200'}">완료</button>
+                      <button type="button" onclick="setHomeworkStatus('${st.id}', 'incomplete')" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${status === 'incomplete' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-200'}">미흡</button>
+                      <button type="button" onclick="setHomeworkStatus('${st.id}', 'missing')" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${status === 'missing' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-200'}">미제출</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function setHomeworkStatus(studentId, status) {
+      const idx = state.homeworkRecords.findIndex((h) => h.date === selectedDate && h.studentId === studentId);
+      if (idx !== -1) {
+        state.homeworkRecords[idx].status = status;
+      } else {
+        state.homeworkRecords.push({
+          id: 'hw_' + Date.now() + '_' + studentId,
+          date: selectedDate,
+          classId: selectedClassId,
+          studentId,
+          status,
+          note: ''
+        });
+      }
+      saveState();
+      renderCurrentTab();
+    }
+
+    function updateHomeworkNote(studentId, note) {
+      const idx = state.homeworkRecords.findIndex((h) => h.date === selectedDate && h.studentId === studentId);
+      if (idx !== -1) {
+        state.homeworkRecords[idx].note = note;
+      } else {
+        state.homeworkRecords.push({
+          id: 'hw_' + Date.now() + '_' + studentId,
+          date: selectedDate,
+          classId: selectedClassId,
+          studentId,
+          status: 'incomplete',
+          note
+        });
+      }
+      saveState();
+    }
+
+    // =========================================================================
+    // 7. 탭 4: 출결 · 신규생
+    // =========================================================================
+    function renderAttendanceView(container) {
+      const classStudents = (state.students || []).filter((s) => s.classId === selectedClassId);
+      const todayAtt = (state.attendanceRecords || []).filter((a) => a.date === selectedDate && a.classId === selectedClassId);
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">출결 · 신규생 관리</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">반별 출석/지각/결석 체크 및 신규생 빠른 등록</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select onchange="selectedClassId=this.value; renderCurrentTab();" class="ljh-input font-bold text-xs">
+              ${state.classes.length === 0 ? `<option value="">반 없음</option>` : state.classes.map((c) => `<option value="${c.id}" ${c.id === selectedClassId ? 'selected' : ''}>${c.name}</option>`).join('')}
+            </select>
+            <input type="date" value="${selectedDate}" onchange="selectedDate=this.value; renderCurrentTab();" class="ljh-input font-semibold text-xs" />
+            <button type="button" onclick="openAddStudentModal()" class="px-3.5 py-2 rounded-xl bg-brand-deep text-white text-xs font-bold">+ 신규생 등록</button>
+          </div>
+        </div>
+
+        <div class="ljh-card p-5">
+          ${classStudents.length === 0 ? `<div class="py-10 text-center text-xs text-slate-400">해당 반에 학생이 없습니다. 상단 [+ 신규생 등록] 또는 좌측 하단 [기존 데이터 일괄 가져오기]를 이용해 주세요.</div>` : `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${classStudents.map((st) => {
+                const rec = todayAtt.find((a) => a.studentId === st.id);
+                const status = rec ? rec.status : 'none';
+                return `
+                  <div class="p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-sm font-extrabold text-slate-900">${st.name}</div>
+                      <div class="text-[11px] text-slate-500">${st.school} ${st.grade} · 학부모 ${st.parentPhone || '-'}</div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <button type="button" onclick="setAttendanceStatus('${st.id}', 'present')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border ${status === 'present' ? 'bg-brand-deep text-white border-brand-deep' : 'bg-white text-slate-600 border-slate-200'}">출석</button>
+                      <button type="button" onclick="setAttendanceStatus('${st.id}', 'late')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border ${status === 'late' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-200'}">지각</button>
+                      <button type="button" onclick="setAttendanceStatus('${st.id}', 'absent')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border ${status === 'absent' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-200'}">결석</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function setAttendanceStatus(studentId, status) {
+      const idx = state.attendanceRecords.findIndex((a) => a.date === selectedDate && a.studentId === studentId);
+      if (idx !== -1) {
+        state.attendanceRecords[idx].status = status;
+      } else {
+        state.attendanceRecords.push({
+          id: 'att_' + Date.now() + '_' + studentId,
+          date: selectedDate,
+          classId: selectedClassId,
+          studentId,
+          status
+        });
+      }
+      if (status === 'absent') {
+        const st = getStudentById(studentId);
+        state.briefingMemos.unshift({
+          id: 'bm_' + Date.now(),
+          date: selectedDate,
+          tag: '출결',
+          text: `${getClassById(selectedClassId).name} ${st.name} 결석 체크됨`
+        });
+      }
+      saveState();
+      renderCurrentTab();
+    }
+
+    // =========================================================================
+    // 8. 탭 5: 학생 관리 · 상담
+    // =========================================================================
+    function renderStudentsView(container) {
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">학생 관리 · 상담 기록</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">전체 재원생(${state.students.length}명) 연락처·상담일지·경고 이력 통합 관리</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openBulkImportModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">엑셀 명단 일괄 붙여넣기</button>
+            <button type="button" onclick="openAddStudentModal()" class="px-4 py-2 rounded-xl bg-brand-deep hover:bg-brand-hover text-white text-xs font-extrabold">+ 학생 개별 등록</button>
+          </div>
+        </div>
+
+        <div class="ljh-card p-5">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500">
+                  <th class="py-2.5 px-3">이름</th>
+                  <th class="py-2.5 px-3">소속 반</th>
+                  <th class="py-2.5 px-3">학교 / 학년</th>
+                  <th class="py-2.5 px-3">학생 연락처</th>
+                  <th class="py-2.5 px-3">학부모 연락처</th>
+                  <th class="py-2.5 px-3 text-right">관리</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${state.students.length === 0 ? `<tr><td colspan="6" class="py-10 text-center text-slate-400">등록된 원생이 없습니다. 상단 [엑셀 명단 일괄 붙여넣기] 또는 [+ 학생 개별 등록]을 눌러 추가해 주세요.</td></tr>` : state.students.map((st) => {
+                  const cls = getClassById(st.classId);
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="py-2.5 px-3 font-extrabold text-slate-900">${st.name}</td>
+                      <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-brand-tint text-brand-deep font-bold text-[11px]">${cls.name}</span></td>
+                      <td class="py-2.5 px-3 text-slate-600">${st.school || '-'} ${st.grade || ''}</td>
+                      <td class="py-2.5 px-3 text-slate-700">${st.phone || '-'}</td>
+                      <td class="py-2.5 px-3 text-slate-700">${st.parentPhone || '-'}</td>
+                      <td class="py-2.5 px-3 text-right space-x-1">
+                        <button type="button" onclick="openStudentDetailModal('${st.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-800">상담/상세</button>
+                        <button type="button" onclick="deleteStudent('${st.id}')" class="px-2 py-1 rounded-lg text-slate-400 hover:text-rose-600">삭제</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddStudentModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-extrabold text-slate-900">신규 학생 개별 등록</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">닫기</button>
+          </div>
+          <form onsubmit="submitAddStudent(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">학생 이름 *</label>
+                <input id="newStuName" type="text" required class="ljh-input w-full" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">배정 반 (없으면 새 반 이름 입력 가능)</label>
+                <input id="newStuClassName" list="classListOptions" placeholder="예: 중2 정규반" required class="ljh-input w-full" />
+                <datalist id="classListOptions">
+                  ${state.classes.map((c) => `<option value="${c.name}"></option>`).join('')}
+                </datalist>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">학교</label>
+                <input id="newStuSchool" type="text" placeholder="예: 원당중" class="ljh-input w-full" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">학년</label>
+                <input id="newStuGrade" type="text" placeholder="예: 중2" class="ljh-input w-full" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">학생 연락처</label>
+                <input id="newStuPhone" type="text" placeholder="010-0000-0000" class="ljh-input w-full" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">학부모 연락처</label>
+                <input id="newStuParentPhone" type="text" placeholder="010-0000-0000" class="ljh-input w-full" />
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600">취소</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-brand-deep text-white font-extrabold">등록 완료</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function ensureClassByName(className) {
+      const trimmed = (className || '미배정반').trim();
+      let found = state.classes.find((c) => c.name === trimmed);
+      if (!found) {
+        const isHigh = trimmed.includes('고') || trimmed.includes('수능');
+        found = {
+          id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name: trimmed,
+          level: isHigh ? 'high' : 'middle',
+          schedule: '',
+          room: ''
+        };
+        state.classes.push(found);
+      }
+      return found.id;
+    }
+
+    function submitAddStudent(e) {
+      e.preventDefault();
+      const name = document.getElementById('newStuName').value.trim();
+      const className = document.getElementById('newStuClassName').value.trim();
+      const school = document.getElementById('newStuSchool').value.trim();
+      const grade = document.getElementById('newStuGrade').value.trim();
+      const phone = document.getElementById('newStuPhone').value.trim();
+      const parentPhone = document.getElementById('newStuParentPhone').value.trim();
+      if (!name) return;
+
+      const classId = ensureClassByName(className);
+      selectedClassId = classId;
+
+      state.students.push({
+        id: 's_' + Date.now(),
+        name,
+        classId,
+        school,
+        grade,
+        phone,
+        parentPhone,
+        memo: ''
+      });
+
+      state.briefingMemos.unshift({
+        id: 'bm_' + Date.now(),
+        date: selectedDate,
+        tag: '신규생',
+        text: `${name} (${className}) 신규 등록 완료`
+      });
+
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast(`${name} 학생이 등록되었습니다.`);
+    }
+
+    function deleteStudent(studentId) {
+      state.students = state.students.filter((s) => s.id !== studentId);
+      saveState();
+      renderCurrentTab();
+      showToast('학생 정보가 삭제되었습니다.');
+    }
+
+    function openStudentDetailModal(studentId) {
+      selectedStudentIdForModal = studentId;
+      const st = getStudentById(studentId);
+      const cls = getClassById(st.classId);
+      const stuConsults = (state.consultations || []).filter((c) => c.studentId === studentId);
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-lg font-extrabold text-slate-900">${st.name} <span class="text-xs font-bold text-brand-deep">(${cls.name})</span></h3>
+              <p class="text-xs text-slate-500">${st.school || '학교 미입력'} ${st.grade || ''} · 학부모 ${st.parentPhone || '-'}</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">닫기</button>
+          </div>
+
+          <!-- 학생 기본 정보 (학교 · 학년 · 반 · 연락처) 수정 영역 -->
+          <form onsubmit="updateStudentBasicInfo(event, '${studentId}')" class="space-y-2.5 mb-4 p-4 rounded-xl bg-brand-tint/50 border border-brand-border text-xs">
+            <div class="font-extrabold text-brand-deep">학생 기본 정보 · 학교 수정</div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">이름</label>
+                <input id="editStuName" type="text" value="${st.name || ''}" required class="ljh-input w-full text-xs" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">학교</label>
+                <input id="editStuSchool" type="text" value="${st.school || ''}" placeholder="예: 원당중, 원당고" class="ljh-input w-full text-xs" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">학년</label>
+                <input id="editStuGrade" type="text" value="${st.grade || ''}" placeholder="예: 중2, 고1" class="ljh-input w-full text-xs" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">소속 반</label>
+                <input id="editStuClassName" list="editClassListOptions" value="${cls.name !== '미배정 반' ? cls.name : ''}" placeholder="반 이름 입력" class="ljh-input w-full text-xs" />
+                <datalist id="editClassListOptions">
+                  ${state.classes.map((c) => `<option value="${c.name}"></option>`).join('')}
+                </datalist>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">학생 연락처</label>
+                <input id="editStuPhone" type="text" value="${st.phone || ''}" placeholder="010-0000-0000" class="ljh-input w-full text-xs" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">학부모 연락처</label>
+                <input id="editStuParentPhone" type="text" value="${st.parentPhone || ''}" placeholder="010-0000-0000" class="ljh-input w-full text-xs" />
+              </div>
+            </div>
+            <div class="flex justify-end pt-1">
+              <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-brand-deep hover:bg-brand-hover text-white text-xs font-bold">학생 정보 저장</button>
+            </div>
+          </form>
+
+          <form onsubmit="addConsultationRecord(event, '${studentId}')" class="space-y-2.5 mb-5 p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs font-extrabold text-slate-800">새 상담 일지 기록</div>
+            <textarea id="consultTextInput" rows="3" placeholder="학부모 상담 또는 학생 면담 내용을 입력하세요." required class="ljh-input w-full text-xs"></textarea>
+            <div class="flex justify-end">
+              <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">상담 기록 저장</button>
+            </div>
+          </form>
+
+          <div class="space-y-2 max-h-60 overflow-y-auto">
+            <div class="text-xs font-extrabold text-slate-700">누적 상담 이력 (${stuConsults.length}건)</div>
+            ${stuConsults.length === 0 ? `<div class="text-xs text-slate-400 py-4 text-center">기록된 상담 일지가 없습니다.</div>` : stuConsults.map((c) => `
+              <div class="p-3 rounded-xl border border-slate-200 text-xs">
+                <div class="text-[11px] font-bold text-slate-400 mb-1">${c.date}</div>
+                <div class="text-slate-800 whitespace-pre-line">${c.content}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    function updateStudentBasicInfo(e, studentId) {
+      e.preventDefault();
+      const st = state.students.find((s) => s.id === studentId);
+      if (!st) return;
+
+      const name = document.getElementById('editStuName').value.trim();
+      const school = document.getElementById('editStuSchool').value.trim();
+      const grade = document.getElementById('editStuGrade').value.trim();
+      const className = document.getElementById('editStuClassName').value.trim();
+      const phone = document.getElementById('editStuPhone').value.trim();
+      const parentPhone = document.getElementById('editStuParentPhone').value.trim();
+
+      if (name) st.name = name;
+      st.school = school;
+      st.grade = grade;
+      if (className) st.classId = ensureClassByName(className);
+      st.phone = phone;
+      st.parentPhone = parentPhone;
+
+      saveState();
+      renderCurrentTab();
+      openStudentDetailModal(studentId);
+      showToast(`${st.name} 학생 정보(학교 포함)가 저장되었습니다.`);
+    }
+
+    function addConsultationRecord(e, studentId) {
+      e.preventDefault();
+      const content = document.getElementById('consultTextInput').value.trim();
+      if (!content) return;
+      state.consultations.unshift({
+        id: 'con_' + Date.now(),
+        studentId,
+        date: selectedDate,
+        content
+      });
+      saveState();
+      openStudentDetailModal(studentId);
+      showToast('상담 일지가 저장되었습니다.');
+    }
+
+    // =========================================================================
+    // 9. 탭 6: 반별 관리
+    // =========================================================================
+    function renderClassesView(container) {
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">반별 관리</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">개설 반(${state.classes.length}개) 시간표 · 강의실 · 정원 관리</p>
+          </div>
+          <button type="button" onclick="openAddClassModal()" class="px-4 py-2 rounded-xl bg-brand-deep hover:bg-brand-hover text-white text-xs font-extrabold">+ 새 반 개설</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${state.classes.length === 0 ? `<div class="ljh-card p-8 col-span-full text-center text-xs text-slate-400">개설된 반이 없습니다. 상단 [+ 새 반 개설] 또는 엑셀 명단 붙여넣기를 이용해 주세요.</div>` : state.classes.map((c) => {
+            const members = state.students.filter((s) => s.classId === c.id);
+            return `
+              <div class="ljh-card p-5 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="px-2 py-0.5 rounded text-[11px] font-bold ${c.level === 'high' ? 'bg-indigo-50 text-indigo-700' : 'bg-brand-tint text-brand-deep'}">${c.level === 'high' ? '고등부' : '중등부'}</span>
+                    <button type="button" onclick="deleteClass('${c.id}')" class="text-[11px] text-slate-400 hover:text-rose-600">삭제</button>
+                  </div>
+                  <h3 class="text-base font-extrabold text-slate-900">${c.name}</h3>
+                  <p class="text-xs text-slate-500 mt-1">${c.schedule || '시간표 미입력'} · ${c.room || '강의실 미지정'}</p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-700">재원생 ${members.length}명</span>
+                  <span class="text-slate-400 truncate max-w-[160px]">${members.map((m) => m.name).join(', ') || '-'}</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function openAddClassModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-extrabold text-slate-900">새 반 개설</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">닫기</button>
+          </div>
+          <form onsubmit="submitAddClass(event)" class="space-y-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">반 이름 *</label>
+              <input id="newClassName" type="text" placeholder="예: 중2 심화반" required class="ljh-input w-full" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">과정 구분</label>
+              <select id="newClassLevel" class="ljh-input w-full font-bold">
+                <option value="middle">중등부 (데일리 -5/30 컷)</option>
+                <option value="high">고등부 (데일리 -6/40 컷)</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">수업 요일/시간</label>
+                <input id="newClassSchedule" type="text" placeholder="예: 월·수 18:30~20:30" class="ljh-input w-full" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">강의실</label>
+                <input id="newClassRoom" type="text" placeholder="예: A강의실" class="ljh-input w-full" />
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600">취소</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-brand-deep text-white font-extrabold">개설 완료</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function submitAddClass(e) {
+      e.preventDefault();
+      const name = document.getElementById('newClassName').value.trim();
+      const level = document.getElementById('newClassLevel').value;
+      const schedule = document.getElementById('newClassSchedule').value.trim();
+      const room = document.getElementById('newClassRoom').value.trim();
+      if (!name) return;
+
+      const id = 'c_' + Date.now();
+      state.classes.push({ id, name, level, schedule, room });
+      selectedClassId = id;
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast(`${name} 반이 개설되었습니다.`);
+    }
+
+    function deleteClass(classId) {
+      state.classes = state.classes.filter((c) => c.id !== classId);
+      saveState();
+      renderCurrentTab();
+      showToast('반이 삭제되었습니다.');
+    }
+
+    // =========================================================================
+    // 10. 탭 7: 조교 업무 일지
+    // =========================================================================
+    function renderAssistantLogsView(container) {
+      const filtered = (state.assistantLogs || []).filter((l) => l.date >= assistantFilterStart && l.date <= assistantFilterEnd);
+      const totalMins = filtered.reduce((acc, cur) => acc + (cur.minutes || 0), 0);
+      const totalHoursText = `${Math.floor(totalMins / 60)}시간 ${totalMins % 60}분`;
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">조교 업무 일지 · 근무시간 정산</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">조교 출퇴근 시간 입력 시 실제 근무시간이 자동 합산됩니다.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <input type="date" value="${assistantFilterStart}" onchange="assistantFilterStart=this.value; renderCurrentTab();" class="ljh-input" />
+            <span>~</span>
+            <input type="date" value="${assistantFilterEnd}" onchange="assistantFilterEnd=this.value; renderCurrentTab();" class="ljh-input" />
+          </div>
+        </div>
+
+        <div class="ljh-card p-5 mb-6">
+          <form onsubmit="submitAssistantLog(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
+            <input id="asstName" type="text" placeholder="조교 이름" required class="ljh-input" />
+            <input id="asstDate" type="date" value="${selectedDate}" required class="ljh-input" />
+            <input id="asstStart" type="time" value="16:00" required class="ljh-input" />
+            <input id="asstEnd" type="time" value="22:00" required class="ljh-input" />
+            <input id="asstTask" type="text" placeholder="주요 업무 내용 (예: 단어 채점 및 재시 감독)" required class="ljh-input" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-deep text-white font-extrabold">일지 등록</button>
+          </form>
+        </div>
+
+        <div class="ljh-card p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-extrabold text-slate-800">기간 내 근무 내역 (${filtered.length}건)</h2>
+            <span class="px-3 py-1 rounded-full bg-brand-tint text-brand-deep text-xs font-extrabold">누적 근무시간: ${totalHoursText}</span>
+          </div>
+          <div class="space-y-2">
+            ${filtered.length === 0 ? `<div class="py-8 text-center text-xs text-slate-400">해당 기간에 등록된 조교 업무 일지가 없습니다.</div>` : filtered.map((l) => `
+              <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+                <div>
+                  <span class="font-extrabold text-slate-900 mr-2">${l.name}</span>
+                  <span class="text-slate-500">${l.date} (${l.startTime} ~ ${l.endTime} · <b>${Math.floor(l.minutes / 60)}시간 ${l.minutes % 60}분</b>)</span>
+                  <div class="text-slate-700 mt-1">${l.task}</div>
+                </div>
+                <button type="button" onclick="deleteAssistantLog('${l.id}')" class="text-slate-400 hover:text-rose-600">삭제</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function submitAssistantLog(e) {
+      e.preventDefault();
+      const name = document.getElementById('asstName').value.trim();
+      const date = document.getElementById('asstDate').value;
+      const startTime = document.getElementById('asstStart').value;
+      const endTime = document.getElementById('asstEnd').value;
+      const task = document.getElementById('asstTask').value.trim();
+
+      const [sh, sm] = startTime.split(':').map(Number);
+      const [eh, em] = endTime.split(':').map(Number);
+      const minutes = Math.max(0, (eh * 60 + em) - (sh * 60 + sm));
+
+      state.assistantLogs.unshift({
+        id: 'asst_' + Date.now(),
+        name,
+        date,
+        startTime,
+        endTime,
+        minutes,
+        task
+      });
+      saveState();
+      renderCurrentTab();
+      showToast('조교 업무 일지가 등록되었습니다.');
+    }
+
+    function deleteAssistantLog(id) {
+      state.assistantLogs = state.assistantLogs.filter((l) => l.id !== id);
+      saveState();
+      renderCurrentTab();
+    }
+
+    // =========================================================================
+    // 11. 탭 8: 내신 · 모의고사 성적
+    // =========================================================================
+    function renderStudentExamsView(container) {
+      const list = examFilterStudentId === 'all'
+        ? (state.studentExams || [])
+        : (state.studentExams || []).filter((e) => e.studentId === examFilterStudentId);
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">학교 내신 · 교육청 모의고사 성적</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">학생별 중간·기말 내신 및 모의고사 원점수·등급 추이 관리</p>
+          </div>
+          <select onchange="examFilterStudentId=this.value; renderCurrentTab();" class="ljh-input text-xs font-bold">
+            <option value="all">전체 학생 성적 보기</option>
+            ${state.students.map((s) => `<option value="${s.id}" ${s.id === examFilterStudentId ? 'selected' : ''}>${s.name} (${getClassById(s.classId).name})</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="ljh-card p-5 mb-6">
+          ${state.students.length === 0 ? `<div class="text-xs text-slate-400 text-center py-4">학생을 먼저 등록해 주세요.</div>` : `
+            <form onsubmit="submitStudentExam(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
+              <select id="examStudentId" required class="ljh-input font-bold">
+                ${state.students.map((s) => `<option value="${s.id}">${s.name} (${s.school} ${s.grade})</option>`).join('')}
+              </select>
+              <select id="examCategory" class="ljh-input font-bold">
+                <option value="내신 중간">내신 중간고사</option>
+                <option value="내신 기말">내신 기말고사</option>
+                <option value="모의고사">교육청 모의고사</option>
+              </select>
+              <input id="examTitle" type="text" placeholder="시험명 (예: 2026 2학기 기말)" required class="ljh-input" />
+              <input id="examScore" type="number" step="0.1" min="0" max="100" placeholder="점수 (예: 94.5)" required class="ljh-input" />
+              <input id="examGradeRank" type="text" placeholder="등급/석차 (예: 1등급)" class="ljh-input" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-brand-deep text-white font-extrabold">성적 저장</button>
+            </form>
+          `}
+        </div>
+
+        <div class="ljh-card p-5">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500">
+                  <th class="py-2.5 px-3">학생</th>
+                  <th class="py-2.5 px-3">구분</th>
+                  <th class="py-2.5 px-3">시험명</th>
+                  <th class="py-2.5 px-3">점수</th>
+                  <th class="py-2.5 px-3">등급</th>
+                  <th class="py-2.5 px-3 text-right">관리</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${list.length === 0 ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">등록된 내신/모의고사 성적이 없습니다.</td></tr>` : list.map((ex) => {
+                  const st = getStudentById(ex.studentId);
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="py-2.5 px-3 font-extrabold text-slate-900">${st.name} <span class="font-normal text-slate-400">(${st.school})</span></td>
+                      <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-brand-tint text-brand-deep font-bold text-[11px]">${ex.category}</span></td>
+                      <td class="py-2.5 px-3 text-slate-700">${ex.title}</td>
+                      <td class="py-2.5 px-3 font-extrabold text-slate-900">${ex.score}점</td>
+                      <td class="py-2.5 px-3 font-bold text-indigo-700">${ex.gradeRank || '-'}</td>
+                      <td class="py-2.5 px-3 text-right"><button type="button" onclick="deleteStudentExam('${ex.id}')" class="text-slate-400 hover:text-rose-600">삭제</button></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function submitStudentExam(e) {
+      e.preventDefault();
+      const studentId = document.getElementById('examStudentId').value;
+      const category = document.getElementById('examCategory').value;
+      const title = document.getElementById('examTitle').value.trim();
+      const score = Number(document.getElementById('examScore').value);
+      const gradeRank = document.getElementById('examGradeRank').value.trim();
+      state.studentExams.unshift({
+        id: 'ex_' + Date.now(),
+        date: selectedDate,
+        studentId,
+        category,
+        title,
+        score,
+        gradeRank
+      });
+      saveState();
+      renderCurrentTab();
+      showToast('성적이 저장되었습니다.');
+    }
+
+    function deleteStudentExam(id) {
+      state.studentExams = state.studentExams.filter((e) => e.id !== id);
+      saveState();
+      renderCurrentTab();
+    }
+
+    // =========================================================================
+    // 12. 탭 9: 학부모 발송용 학습리포트
+    // =========================================================================
+    function renderReportView(container) {
+      const targetStudent = state.students[0] || null;
+      container.innerHTML = `
+        <div class="mb-6">
+          <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">학부모 발송용 학습리포트 생성기</h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">학생을 선택하면 어휘·과제·출결·시험 기록이 자동 요약된 안내문을 복사할 수 있습니다.</p>
+        </div>
+
+        <div class="ljh-card p-5 max-w-2xl">
+          ${state.students.length === 0 ? `<div class="text-xs text-slate-400 py-8 text-center">등록된 학생이 없습니다. 학생을 먼저 등록해 주세요.</div>` : `
+            <div class="flex items-center gap-2 mb-4">
+              <select id="reportStudentSelect" onchange="updateReportPreview()" class="ljh-input flex-1 text-xs font-bold">
+                ${state.students.map((s) => `<option value="${s.id}">${s.name} (${getClassById(s.classId).name})</option>`).join('')}
+              </select>
+              <button type="button" onclick="copyReportText()" class="px-4 py-2.5 rounded-xl bg-brand-deep text-white text-xs font-extrabold">리포트 복사하기</button>
+            </div>
+            <textarea id="reportPreviewArea" rows="11" class="ljh-input w-full text-xs leading-relaxed font-medium"></textarea>
+          `}
+        </div>
+      `;
+      if (targetStudent) updateReportPreview();
+    }
+
+    function updateReportPreview() {
+      const sel = document.getElementById('reportStudentSelect');
+      const area = document.getElementById('reportPreviewArea');
+      if (!sel || !area) return;
+      const st = getStudentById(sel.value);
+      const cls = getClassById(st.classId);
+      const vocabs = state.vocabRecords.filter((v) => v.studentId === st.id).slice(0, 5);
+      const exams = state.studentExams.filter((e) => e.studentId === st.id).slice(0, 3);
+
+      const vocabLines = vocabs.length === 0 ? '- 최근 기록된 어휘 테스트 없음' : vocabs.map((v) => `- [${v.date}] ${v.book}: ${v.testType === 'monthly' ? v.score + '점' : '오답 ' + v.wrongCount + '/' + v.totalQuestions + '개'} (${v.status === 'pass' || v.retestDone ? '통과' : '재시예정'})`).join('\n');
+      const examLines = exams.length === 0 ? '- 등록된 시험 성적 없음' : exams.map((e) => `- ${e.title} (${e.category}): ${e.score}점 ${e.gradeRank ? '(' + e.gradeRank + ')' : ''}`).join('\n');
+
+      area.value = `[이진희영어학원 학습 리포트]\n학생명: ${st.name} (${cls.name} · ${st.school} ${st.grade})\n작성일: ${selectedDate}\n\n1. 최근 어휘 테스트 현황\n${vocabLines}\n\n2. 내신 · 모의고사 성적 기록\n${examLines}\n\n항상 믿고 맡겨주셔서 감사합니다. 궁금하신 점은 학원으로 편히 연락 부탁드립니다.`;
+    }
+
+    function copyReportText() {
+      const area = document.getElementById('reportPreviewArea');
+      if (!area) return;
+      area.select();
+      document.execCommand('copy');
+      showToast('학부모 안내 리포트가 클립보드에 복사되었습니다.');
+    }
+
+    // =========================================================================
+    // 13. 상단 · 사이드바 모달 (보안 잠금, 노션 링크, 알림, 클라우드 연동, 일괄 가져오기)
+    // =========================================================================
+    function unlockAcademyGate(e) {
+      e.preventDefault();
+      const input = document.getElementById('gatePasswordInput').value.trim();
+      const errEl = document.getElementById('gateErrorMsg');
+      const validPw = state.gatePassword || 'ljh506';
+
+      if (input === validPw) {
+        isGateUnlocked = true;
+        sessionStorage.setItem(AUTH_SESSION_KEY, 'true');
+        document.getElementById('securityGateOverlay').classList.add('hidden');
+        errEl.classList.add('hidden');
+        initCloudSync(true);
+        renderCurrentTab();
+        updateHeaderAndBadges();
+      } else {
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function lockAcademyGateNow() {
+      isGateUnlocked = false;
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      document.getElementById('gatePasswordInput').value = '';
+      document.getElementById('securityGateOverlay').classList.remove('hidden');
+      closeModal();
+    }
+
+    function openSecuritySettingsModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-extrabold text-slate-900">학원 보안 잠금 및 비밀번호 설정</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">닫기</button>
+          </div>
+          <div class="space-y-4 text-xs">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div>
+                <div class="font-extrabold text-slate-800">지금 즉시 화면 잠그기</div>
+                <div class="text-slate-500 mt-0.5">자리를 비우실 때 비밀번호 입력 화면으로 즉시 전환합니다.</div>
+              </div>
+              <button type="button" onclick="lockAcademyGateNow()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white font-bold">즉시 잠금</button>
+            </div>
+            <form onsubmit="changeGatePassword(event)" class="space-y-2.5">
+              <label class="block font-extrabold text-slate-800">새 접속 비밀번호 변경</label>
+              <input id="newGatePwInput" type="text" placeholder="새 비밀번호 입력 (현재: ${state.gatePassword || 'ljh506'})" required class="ljh-input w-full" />
+              <div class="flex justify-end">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-brand-deep text-white font-bold">비밀번호 저장</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `);
+    }
+
+    function changeGatePassword(e) {
+      e.preventDefault();
+      const newPw = document.getElementById('newGatePwInput').value.trim();
+      if (!newPw) return;
+      state.gatePassword = newPw;
+      saveState();
+      closeModal();
+      showToast('학원 접속 비밀번호가 변경되었습니다.');
+    }
+
+    function openNotionUrlModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-extrabold text-slate-900">우리 학원 노션 링크 설정</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">닫기</button>
+          </div>
+          <input id="notionUrlInput" type="url" value="${state.notionUrl || 'https://www.notion.so'}" class="ljh-input w-full text-xs mb-4" />
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold">취소</button>
+            <button type="button" onclick="saveNotionUrl()" class="px-4 py-2 rounded-xl bg-brand-deep text-white text-xs font-bold">저장</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveNotionUrl() {
+      const url = document.getElementById('notionUrlInput').value.trim();
+      if (url) {
+        state.notionUrl = url;
+        saveState();
+      }
+      closeModal();
+      showToast('노션 링크 주소가 저장되었습니다.');
+    }
+
+    function openDirectorAlertsModal() {
+      const alerts = state.directorAlerts || [];
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-extrabold text-slate-900">원장님 확인 알림 (${alerts.length}건)</h3>
+            <div class="space-x-2">
+              <button type="button" onclick="markAllAlertsRead()" class="text-xs font-bold text-brand-deep">모두 읽음</button>
+              <button type="button" onclick="closeModal()" class="text-xs font-bold text-slate-400">닫기</button>
+            </div>
+          </div>
+          <div class="space-y-2 max-h-80 overflow-y-auto text-xs">
+            ${alerts.length === 0 ? `<div class="py-8 text-center text-slate-400">새로운 알림이 없습니다.</div>` : alerts.map((a) => `
+              <div class="p-3 rounded-xl border ${a.read ? 'bg-slate-50 border-slate-200' : 'bg-rose-50/70 border-rose-200'}">
+                <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+                  <span class="text-rose-700">${a.type}</span>
+                  <span class="text-slate-400">${a.date}</span>
+                </div>
+                <div class="text-slate-800">${a.message}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    function markAllAlertsRead() {
+      state.directorAlerts.forEach((a) => (a.read = true));
+      saveState();
+      closeModal();
+      showToast('모든 알림을 읽음 처리했습니다.');
+    }
+
+    function openCloudSyncModal() {
+      const sqlSnippet = `create table if not exists public.academy_state (
+  id text primary key,
+  payload jsonb not null,
+  updated_at timestamptz not null default now()
+);
+insert into public.academy_state (id, payload) values ('ljh_main', '{}'::jsonb) on conflict (id) do nothing;
+grant usage on schema public to anon, authenticated;
+grant all on table public.academy_state to anon, authenticated;
+alter table public.academy_state disable row level security;`;
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-lg font-extrabold text-slate-900">실시간 다중 기기 연동 (Supabase)</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">닫기</button>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">원장님 PC와 조교샘 태블릿에서 동일한 URL과 Key를 입력하면 새로고침 없이 데이터가 실시간 동기화됩니다.</p>
+
+          ${cloudStatus === 'error' && cloudErrorDetail ? `
+            <div class="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+              <div class="font-extrabold mb-1">연결 진단 안내</div>
+              <div>${cloudErrorDetail}</div>
+            </div>
+          ` : ''}
+
+          <div class="space-y-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Supabase Project URL</label>
+              <input id="cloudUrlInput" type="url" value="${cloudConfig.url || ''}" placeholder="https://xxxx.supabase.co" class="ljh-input w-full" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Supabase Anon Public Key (eyJhbGci... 또는 sb_publishable_...)</label>
+              <input id="cloudKeyInput" type="text" value="${cloudConfig.anonKey || ''}" placeholder="eyJhbGci..." class="ljh-input w-full" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">학원 데이터 방 코드</label>
+              <input id="cloudRoomInput" type="text" value="${cloudConfig.roomId || 'ljh_main'}" class="ljh-input w-full font-bold" />
+            </div>
+
+            <details class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <summary class="font-bold text-brand-deep cursor-pointer">처음 세팅 시 Supabase SQL Editor 실행 코드 보기</summary>
+              <pre class="mt-2 p-2.5 rounded-lg bg-slate-900 text-emerald-300 text-[11px] overflow-x-auto">${sqlSnippet}</pre>
+            </details>
+
+            <div class="flex items-center gap-2 pt-2">
+              <button type="button" onclick="saveCloudSyncSettings()" class="flex-1 py-2.5 rounded-xl bg-brand-deep hover:bg-brand-hover text-white font-extrabold">저장 및 실시간 연결</button>
+              <button type="button" onclick="disconnectCloud()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-slate-600">연결 해제</button>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+
+    async function saveCloudSyncSettings() {
+      cloudConfig.url = (document.getElementById('cloudUrlInput')?.value || '').trim();
+      cloudConfig.anonKey = (document.getElementById('cloudKeyInput')?.value || '').trim();
+      cloudConfig.roomId = (document.getElementById('cloudRoomInput')?.value || 'ljh_main').trim();
+      localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cloudConfig));
+      const ok = await initCloudSync(false);
+      if (ok) {
+        closeModal();
+      } else {
+        openCloudSyncModal();
+      }
+    }
+
+    function openBulkImportModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-extrabold text-slate-900">기존 학원 데이터 일괄 가져오기 · 백업</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">닫기</button>
+          </div>
+          <div class="space-y-4 text-xs">
+            <div class="p-4 rounded-xl bg-brand-tint/60 border border-brand-border">
+              <div class="font-extrabold text-brand-deep mb-1">방법 1. 엑셀에서 전체 학생 명단 그대로 복사 · 붙여넣기 (셀 순서 자유)</div>
+              <p class="text-slate-600 mb-2">엑셀에서 <b>Ctrl+A → Ctrl+C</b>로 복사해 붙여넣으시면 각 열(이름·반·학교·학년·연락처)을 자동 분석해 아래에 미리 보여드립니다.</p>
+              <label class="flex items-center gap-1.5 text-slate-700 font-bold mb-2 cursor-pointer">
+                <input id="excelReplaceMode" type="checkbox" checked class="rounded text-brand-deep" />
+                <span>기존 명단을 비우고 엑셀 명단으로 새로 세팅하기</span>
+              </label>
+              <textarea id="excelPasteArea" oninput="previewExcelPasteColumns()" rows="5" placeholder="엑셀에서 Ctrl+A → Ctrl+C 후 여기에 Ctrl+V로 붙여넣으세요." class="ljh-input w-full text-xs mb-2"></textarea>
+
+              <div id="excelColumnMapperBox" class="hidden mb-3 p-3 rounded-xl bg-white border border-brand-border space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-brand-deep">열(Column) 매칭 확인 (다르면 직접 선택 가능)</span>
+                  <label class="flex items-center gap-1 text-[11px] text-slate-600 font-bold cursor-pointer">
+                    <input id="excelSkipFirstRow" type="checkbox" onchange="renderExcelPreviewTable()" />
+                    <span>첫 줄(제목 줄) 제외하고 등록</span>
+                  </label>
+                </div>
+                <div id="excelColSelectGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+                <div id="excelPreviewTableBox" class="overflow-x-auto max-h-36 border border-slate-200 rounded-lg"></div>
+              </div>
+
+              <button type="button" onclick="importStudentsFromExcelPaste()" class="w-full py-2.5 rounded-xl bg-brand-deep text-white font-extrabold">
+                엑셀 전체 명단 일괄 등록 실행
+              </button>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="font-extrabold text-slate-800 mb-1">방법 2. 전체 DB JSON 백업 / 복원</div>
+              <div class="flex gap-2 mt-2">
+                <button type="button" onclick="exportFullJsonBackup()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-bold">현재 전체 데이터 JSON 복사</button>
+                <button type="button" onclick="resetAllAcademyData()" class="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 font-bold">전체 데이터 초기화</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+
+    let parsedExcelRows = [];
+
+    function parseRawExcelLines(raw) {
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      return lines.map((line) => (line.includes('\t') ? line.split('\t') : line.split(',')).map((c) => c.trim()));
+    }
+
+    function previewExcelPasteColumns() {
+      const raw = (document.getElementById('excelPasteArea')?.value || '').trim();
+      const box = document.getElementById('excelColumnMapperBox');
+      if (!raw || !box) {
+        if (box) box.classList.add('hidden');
+        return;
+      }
+      parsedExcelRows = parseRawExcelLines(raw);
+      if (parsedExcelRows.length === 0) return;
+
+      // 상단 큰 제목 1줄(유효 셀이 1~2개뿐인 줄)이 있으면 자동 제거
+      while (parsedExcelRows.length > 1 && parsedExcelRows[0].filter(Boolean).length <= 2) {
+        parsedExcelRows.shift();
+      }
+
+      const maxCols = Math.max(...parsedExcelRows.map((r) => r.length));
+      const firstRow = parsedExcelRows[0] || [];
+      const sampleRow = parsedExcelRows[1] || firstRow;
+
+      const headerKeywords = ['이름', '학생명', '성명', '반', '소속', '학교', '학년', '연락처', '전화', '번호', '학부모'];
+      const isHeader = firstRow.some((c) => headerKeywords.some((k) => c.replace(/\s+/g, '').includes(k)));
+      const skipChk = document.getElementById('excelSkipFirstRow');
+      if (skipChk) skipChk.checked = isHeader;
+
+      // 각 열 자동 추론
+      const guesses = Array(maxCols).fill('ignore');
+      for (let c = 0; c < maxCols; c++) {
+        const h = (firstRow[c] || '').replace(/\s+/g, '');
+        const s = (sampleRow[c] || '').replace(/\s+/g, '');
+        if (isHeader && (h === '번호' || h === 'No' || h === '연번' || h === '순번')) {
+          guesses[c] = 'ignore';
+        } else if ((isHeader && (h.includes('이름') || h.includes('성명') || h.includes('학생명'))) || (!isHeader && /^[가-힣]{2,4}$/.test(s) && !s.endsWith('중') && !s.endsWith('고') && !s.endsWith('반'))) {
+          if (!guesses.includes('name')) guesses[c] = 'name';
+        } else if ((isHeader && (h.includes('반') || h.includes('클래스') || h.includes('과정'))) || (!isHeader && (s.includes('반') || s.includes('정규') || s.includes('심화')))) {
+          if (!guesses.includes('className')) guesses[c] = 'className';
+        } else if ((isHeader && h.includes('학교')) || (!isHeader && (s.endsWith('중') || s.endsWith('고') || s.endsWith('초')))) {
+          if (!guesses.includes('school')) guesses[c] = 'school';
+        } else if ((isHeader && h.includes('학년')) || (!isHeader && /^(중|고|초)[1-6]$/.test(s))) {
+          if (!guesses.includes('grade')) guesses[c] = 'grade';
+        } else if (isHeader && (h.includes('학부모') || h.includes('부모') || h.includes('보호자') || h.includes('어머니') || h.includes('아버지'))) {
+          guesses[c] = 'parentPhone';
+        } else if ((isHeader && (h.includes('연락처') || h.includes('전화') || h.includes('휴대폰'))) || (!isHeader && /^01[0-9]-?\d{3,4}-?\d{4}$/.test(s))) {
+          if (!guesses.includes('phone')) guesses[c] = 'phone';
+          else if (!guesses.includes('parentPhone')) guesses[c] = 'parentPhone';
+        }
+      }
+
+      const fieldOptions = [
+        { val: 'ignore', label: '제외 (사용 안 함)' },
+        { val: 'name', label: '학생 이름 *' },
+        { val: 'className', label: '소속 반' },
+        { val: 'school', label: '학교' },
+        { val: 'grade', label: '학년' },
+        { val: 'phone', label: '학생 연락처' },
+        { val: 'parentPhone', label: '학부모 연락처' }
+      ];
+
+      const grid = document.getElementById('excelColSelectGrid');
+      grid.innerHTML = Array.from({ length: maxCols }).map((_, idx) => `
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="text-[10px] font-bold text-slate-500 truncate mb-1">${idx + 1}열: "${firstRow[idx] || sampleRow[idx] || '-'}"</div>
+          <select id="excelColRole_${idx}" onchange="renderExcelPreviewTable()" class="ljh-input w-full text-[11px] font-bold py-1 px-1.5">
+            ${fieldOptions.map((opt) => `<option value="${opt.val}" ${guesses[idx] === opt.val ? 'selected' : ''}>${opt.label}</option>`).join('')}
+          </select>
+        </div>
+      `).join('');
+
+      box.classList.remove('hidden');
+      renderExcelPreviewTable();
+    }
+
+    function getMappedExcelStudents() {
+      const skipFirst = document.getElementById('excelSkipFirstRow')?.checked;
+      const startIdx = skipFirst ? 1 : 0;
+      const maxCols = parsedExcelRows.length > 0 ? Math.max(...parsedExcelRows.map((r) => r.length)) : 0;
+      const roleMap = {};
+      for (let idx = 0; idx < maxCols; idx++) {
+        const role = document.getElementById(`excelColRole_${idx}`)?.value || 'ignore';
+        if (role !== 'ignore' && roleMap[role] === undefined) {
+          roleMap[role] = idx;
+        }
+      }
+
+      const result = [];
+      for (let i = startIdx; i < parsedExcelRows.length; i++) {
+        const cols = parsedExcelRows[i];
+        const name = roleMap.name !== undefined ? (cols[roleMap.name] || '').trim() : '';
+        if (!name || ['이름', '학생명', '성명'].includes(name)) continue;
+        result.push({
+          name,
+          className: roleMap.className !== undefined ? (cols[roleMap.className] || '').trim() : '',
+          school: roleMap.school !== undefined ? (cols[roleMap.school] || '').trim() : '',
+          grade: roleMap.grade !== undefined ? (cols[roleMap.grade] || '').trim() : '',
+          phone: roleMap.phone !== undefined ? (cols[roleMap.phone] || '').trim() : '',
+          parentPhone: roleMap.parentPhone !== undefined ? (cols[roleMap.parentPhone] || '').trim() : ''
+        });
+      }
+      return result;
+    }
+
+    function renderExcelPreviewTable() {
+      const tableBox = document.getElementById('excelPreviewTableBox');
+      if (!tableBox) return;
+      const list = getMappedExcelStudents();
+      tableBox.innerHTML = `
+        <table class="w-full text-left border-collapse text-[11px]">
+          <thead class="bg-slate-100 text-slate-600 font-bold sticky top-0">
+            <tr>
+              <th class="py-1.5 px-2">인식된 총 ${list.length}명</th>
+              <th class="py-1.5 px-2">반</th>
+              <th class="py-1.5 px-2">학교/학년</th>
+              <th class="py-1.5 px-2">학생연락처</th>
+              <th class="py-1.5 px-2">학부모연락처</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.slice(0, 5).map((s) => `
+              <tr>
+                <td class="py-1 px-2 font-extrabold text-slate-900">${s.name}</td>
+                <td class="py-1 px-2 text-brand-deep font-bold">${s.className || '미배정반'}</td>
+                <td class="py-1 px-2">${s.school} ${s.grade}</td>
+                <td class="py-1 px-2">${s.phone || '-'}</td>
+                <td class="py-1 px-2">${s.parentPhone || '-'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function importStudentsFromExcelPaste() {
+      const raw = (document.getElementById('excelPasteArea')?.value || '').trim();
+      const replaceMode = document.getElementById('excelReplaceMode')?.checked;
+      if (!raw) {
+        showToast('붙여넣은 명단이 없습니다.', 'error');
+        return;
+      }
+      if (parsedExcelRows.length === 0) previewExcelPasteColumns();
+      const mapped = getMappedExcelStudents();
+      if (mapped.length === 0) {
+        showToast('인식된 학생 이름이 없습니다. 위 열 선택에서 [학생 이름 *] 열을 지정해 주세요.', 'error');
+        return;
+      }
+
+      if (replaceMode) {
+        state.classes = [];
+        state.students = [];
+      }
+
+      mapped.forEach((item, idx) => {
+        const classId = ensureClassByName(item.className || '미배정반');
+        if (idx === 0) selectedClassId = classId;
+
+        state.students.push({
+          id: 's_' + Date.now() + '_' + idx,
+          name: item.name,
+          classId,
+          school: item.school,
+          grade: item.grade,
+          phone: item.phone,
+          parentPhone: item.parentPhone,
+          memo: ''
+        });
+      });
+
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast(`총 ${mapped.length}명의 우리 학원 학생과 ${state.classes.length}개 반이 일괄 등록되었습니다!`);
+    }
+
+    function exportFullJsonBackup() {
+      const dummy = document.createElement('textarea');
+      dummy.value = JSON.stringify(state);
+      document.body.appendChild(dummy);
+      dummy.select();
+      document.execCommand('copy');
+      dummy.remove();
+      showToast('전체 DB 백업 데이터가 클립보드에 복사되었습니다.');
+    }
+
+    function resetAllAcademyData() {
+      state = JSON.parse(JSON.stringify(INITIAL_DATA));
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('모든 데이터가 깨끗하게 초기화되었습니다.');
+    }
+
+    // =========================================================================
+    // 14. 앱 초기 실행
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('embed') === 'true') {
+        document.getElementById('sidebar')?.classList.add('hidden');
+        document.getElementById('embedSlimBar')?.classList.remove('hidden');
+      }
+
+      if (isGateUnlocked) {
+        document.getElementById('securityGateOverlay')?.classList.add('hidden');
+        initCloudSync(true);
+      }
+
+      updateCloudBadgeUI();
+      updateHeaderAndBadges();
+      switchTab('briefing');
+    });
+  </script>
+</body>
+</html>
